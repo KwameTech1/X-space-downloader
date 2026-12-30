@@ -52,14 +52,6 @@ def transcribe_audio(
         FileNotFoundError: if *audio_path* does not exist.
         ValueError:        if *model_size* is not a recognised variant.
     """
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError as exc:
-        raise ImportError(
-            "faster-whisper is required for transcription.\n"
-            "Install it with:  pip install faster-whisper"
-        ) from exc
-
     if not audio_path.exists():
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
@@ -68,6 +60,14 @@ def transcribe_audio(
             f"Invalid model {model_size!r}. "
             f"Choose one of: {', '.join(VALID_MODELS)}"
         )
+
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise ImportError(
+            "faster-whisper is required for transcription.\n"
+            "Install it with:  pip install -e \".[transcribe]\""
+        ) from exc
 
     compute_type = "int8" if device == "cpu" else "float16"
     logger.info("Loading Whisper '%s' on %s (compute=%s)…", model_size, device, compute_type)

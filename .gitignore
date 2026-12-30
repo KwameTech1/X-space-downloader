@@ -1,28 +1,72 @@
-# Python
+# Byte-compiled / cache
 __pycache__/
 *.py[cod]
+*$py.class
 *.pyo
 *.pyd
 .Python
-*.egg-info/
-dist/
+*.so
+
+# Distribution / packaging
 build/
+dist/
+*.egg-info/
+*.egg
 .eggs/
+pip-wheel-metadata/
+share/python-wheels/
+wheels/
 
 # Virtual environments
 .venv/
 venv/
 env/
+ENV/
 
-# Downloaded audio & segments
+# Test / type / lint caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+.cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Downloaded audio, transcripts, and job output
 *.mp3
 *.m4a
 *.aac
 *.wav
+*.ogg
+*.flac
+*.webm
 .segments_*/
 web_app/downloads/
+downloads/
+output/
 
-# Misc
-.env
+# Whisper / Hugging Face caches (if stored in-repo)
+.cache/huggingface/
+models/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*.swo
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Local agent / machine settings
+.claude/settings.local.json

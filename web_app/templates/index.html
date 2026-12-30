@@ -3,60 +3,102 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>X Spaces Downloader</title>
+  <title>X Spaces Downloader — download, transcribe, summarise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="container">
-
-    <header>
-      <div class="logo">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-        <span>Spaces Downloader</span>
+  <div class="page">
+    <header class="hero">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </span>
+        <div>
+          <p class="eyebrow">Download · Transcribe · Summarise</p>
+          <h1>X Spaces Downloader</h1>
+        </div>
       </div>
+      <p class="lede">Download a Space replay, transcribe it locally with Whisper, and turn the conversation into a structured Claude summary.</p>
+      <ol class="pipeline" aria-label="Processing pipeline">
+        <li><span>1</span> Download</li>
+        <li><span>2</span> Transcribe</li>
+        <li><span>3</span> Summarise</li>
+      </ol>
     </header>
 
     <main>
-
-      <!-- ── Input card ── -->
-      <div class="card" id="input-card">
-        <label for="url-input">Space URL</label>
-        <div class="input-row">
-          <input
-            type="text"
-            id="url-input"
-            placeholder="https://x.com/i/spaces/…"
-            autocomplete="off"
-            spellcheck="false"
-          >
-          <button id="download-btn" onclick="startDownload()">Download</button>
+      <section class="card" id="input-card">
+        <div class="tabs" role="tablist" aria-label="Input source">
+          <button class="tab active" id="tab-space" role="tab" aria-selected="true" aria-controls="panel-space" type="button">Space URL</button>
+          <button class="tab" id="tab-upload" role="tab" aria-selected="false" aria-controls="panel-upload" type="button">Upload audio</button>
         </div>
 
-        <!-- Transcription options -->
+        <div id="panel-space" role="tabpanel">
+          <label for="url-input">Space URL</label>
+          <div class="input-row">
+            <input
+              type="text"
+              id="url-input"
+              placeholder="https://x.com/i/spaces/…"
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <button id="download-btn" type="button">Download</button>
+          </div>
+          <p class="hint">Public ended Spaces usually work without login. Live Spaces cannot be downloaded until they end.</p>
+        </div>
+
+        <div id="panel-upload" class="hidden" role="tabpanel">
+          <label for="file-input">Local audio file</label>
+          <label class="dropzone" id="dropzone" for="file-input">
+            <input type="file" id="file-input" accept=".mp3,.m4a,.wav,.aac,.ogg,.flac,.webm,.mp4,audio/*">
+            <strong id="dropzone-title">Drop an audio file here</strong>
+            <span id="dropzone-sub">or click to browse · MP3, M4A, WAV, AAC, OGG, FLAC, WEBM · max {{ max_upload_mb }} MB</span>
+          </label>
+          <div class="input-row upload-actions">
+            <button id="upload-btn" type="button" disabled>Transcribe file</button>
+          </div>
+          <p class="hint">Uploads skip the downloader and go straight to Whisper transcription and summarisation.</p>
+        </div>
+
         <div class="options-row">
-          <label class="toggle-label">
+          <label class="toggle-label" id="transcribe-toggle-wrap">
             <input type="checkbox" id="transcribe-chk">
-            <span class="toggle-text">Transcribe audio</span>
+            <span class="toggle-text">Transcribe and summarise</span>
           </label>
           <div id="transcribe-opts" class="transcribe-opts hidden">
-            <label class="select-label" for="model-select">Model</label>
+            <label class="select-label" for="model-select">Whisper model</label>
             <select id="model-select">
-              <option value="tiny">tiny — fastest</option>
-              <option value="base">base</option>
-              <option value="small" selected>small — recommended</option>
-              <option value="medium">medium — accurate</option>
-              <option value="large-v3">large-v3 — best</option>
+              {% for model in models %}
+              <option value="{{ model }}" {% if model == ('tiny' if demo_mode else 'small') %}selected{% endif %}>{{ model }}{% if model == 'small' %} — recommended{% elif model == 'tiny' %} — fastest{% elif model == 'large-v3' %} — best{% endif %}</option>
+              {% endfor %}
             </select>
+            <label class="select-label" for="language-input">Language</label>
+            <input type="text" id="language-input" class="lang-input" maxlength="8" placeholder="auto" spellcheck="false">
           </div>
         </div>
 
-        <p id="error-msg" class="error hidden"></p>
-      </div>
+        <div id="error-banner" class="banner error hidden" role="alert"></div>
+        <div id="info-banner" class="banner info hidden"></div>
+      </section>
 
-      <!-- ── Progress card (shown once download begins) ── -->
-      <div class="card hidden" id="progress-card">
+      <section class="card hidden" id="progress-card" aria-live="polite">
+        <div class="progress-kicker">
+          <span id="job-source">Working</span>
+          <span id="job-id" class="job-id"></span>
+        </div>
 
-        <!-- Metadata -->
+        <ol class="stages" id="stage-list">
+          <li data-stage="metadata">Metadata</li>
+          <li data-stage="download">Download</li>
+          <li data-stage="merge">Merge</li>
+          <li data-stage="transcribe">Transcribe</li>
+          <li data-stage="summarise">Summarise</li>
+        </ol>
+
         <div id="metadata-section" class="hidden">
           <div class="metadata-grid">
             <div class="meta-item span-2">
@@ -72,35 +114,30 @@
               <span class="meta-value" id="meta-duration">—</span>
             </div>
           </div>
-          <div class="divider"></div>
         </div>
 
-        <!-- Progress bar -->
         <div id="progress-section">
           <div class="progress-header">
             <span id="progress-label">Starting…</span>
             <span id="progress-pct" class="progress-pct">0%</span>
           </div>
-          <div class="progress-track">
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
             <div class="progress-fill" id="progress-fill"></div>
           </div>
         </div>
 
-        <!-- Log stream -->
         <div class="log" id="log"></div>
 
-        <!-- Output files — revealed progressively as each step completes -->
         <div id="done-section" class="hidden">
+          <h2 class="outputs-title">Outputs</h2>
           <div class="output-files" id="output-files"></div>
         </div>
-
-      </div>
+      </section>
     </main>
 
     <footer>
-      <p>Downloads Twitter/X Space replays as MP3 · optional Whisper transcription + Claude summary</p>
+      <p>Local Whisper transcription · Claude summaries · ffmpeg merge</p>
     </footer>
-
   </div>
   <script src="/static/script.js"></script>
 </body>

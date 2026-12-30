@@ -3,6 +3,7 @@
 Commands
 --------
 download      Download a Space as an audio file.
+transcribe    Transcribe a local audio file and optionally summarise it.
 info          Show Space metadata without downloading.
 list-segments List all HLS segments for a Space.
 
@@ -32,6 +33,7 @@ from rich.progress import (
 from rich.table import Table
 
 from . import __version__
+from . import config as _config  # noqa: F401 — loads .env
 from .audio_merger import check_ffmpeg, merge_segments
 from .exceptions import (
     AuthenticationError,
@@ -359,6 +361,91 @@ async def _run_download(
     console.print(
         Panel.fit(summary_lines, border_style="green")
     )
+
+
+# ── transcribe command ────────────────────────────────────────────────────────
+
+@app.command()
+def transcribe(
+    audio: Path = typer.Argument(..., exists=True, readable=True, help="Local audio file to transcribe."),
+    transcribe_model: str = typer.Option(
+        "small",
+        "--model",
+        "-m",
+        help="Whisper model size: tiny | base | small | medium | large-v2 | large-v3",
+    ),
+    language: Optional[str] = typer.Option(
+        None,
+        "--language",
+        "-l",
+        help="Audio language ISO-639-1 code (e.g. en). Auto-detected if not set.",
+    ),
+    summarize: bool = typer.Option(
+        True,
+        "--summarize/--no-summarize",
+        help="Clean the transcript and write a Claude summary when ANTHROPIC_API_KEY is set.",
+    ),
+) -> None:
+    """Transcribe a local audio file with Whisper and optionally summarise it."""
+    from transcription.transcriber import transcribe_audio
+    from transcription.transcript_cleaner import clean_transcript
+    from analysis.summarizer import summarize_transcript
+
+    _print_banner()
+    console.print(f"  [dim]File:[/dim] [bold]{audio}[/bold]\n")
+
+    try:
+        with console.status(
+            f"[bold green]Transcribing with Whisper '{transcribe_model}'… "
+            f"(this takes a few minutes)[/bold green]"
+        ):
+            transcript_path = transcribe_audio(
+                audio, model_size=transcribe_model, language=language
+            )
+        console.print(f"[green]✓[/green]  Transcript: [bold]{transcript_path}[/bold]")
+
+        clean_path = None
+        summary_path = None
+        if summarize:
+            has_api_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+            if has_api_key:
+                with console.status("[bold green]Cleaning transcript…"):
+                    try:
+                        clean_path = clean_transcript(transcript_path)
+                        console.print(
+                            f"[green]✓[/green]  Clean transcript: [bold]{clean_path.name}[/bold]"
+                        )
+                    except Exception as exc:
+                        console.print(f"[yellow]⚠[/yellow]  Transcript cleaning skipped: {exc}")
+                        clean_path = transcript_path
+
+                with console.status("[bold green]Generating summary…"):
+                    try:
+                        summary_path = summarize_transcript(clean_path or transcript_path)
+                        console.print(f"[green]✓[/green]  Summary: [bold]{summary_path.name}[/bold]")
+                    except Exception as exc:
+                        console.print(f"[yellow]⚠[/yellow]  Summarization skipped: {exc}")
+            else:
+                console.print(
+                    "[yellow]⚠[/yellow]  Set [bold]ANTHROPIC_API_KEY[/bold] to enable "
+                    "transcript cleaning and summarization."
+                )
+
+        lines = (
+            f"[bold green]Done![/bold green]\n"
+            f"[dim]Transcript:[/dim] [cyan]{transcript_path}[/cyan]"
+        )
+        if clean_path and clean_path != transcript_path:
+            lines += f"\n[dim]Clean     :[/dim] [cyan]{clean_path.name}[/cyan]"
+        if summary_path:
+            lines += f"\n[dim]Summary   :[/dim] [cyan]{summary_path.name}[/cyan]"
+        console.print(Panel.fit(lines, border_style="green"))
+    except (ImportError, FileNotFoundError, ValueError, EnvironmentError) as exc:
+        err_console.print(f"\nError: {exc}")
+        raise typer.Exit(1)
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Cancelled.[/yellow]")
+        raise typer.Exit(130)
 
 
 # ── info command ──────────────────────────────────────────────────────────────
