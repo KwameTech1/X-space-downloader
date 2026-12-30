@@ -1,0 +1,4 @@
+# Heavy optional extras for local transcription.
+# Model weights are downloaded on first use and can be several GB.
+-r requirements.txt
+faster-whisper>=1.0.0

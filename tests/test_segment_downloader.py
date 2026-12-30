@@ -20,7 +20,7 @@ async def test_skips_already_downloaded_segment(tmp_path):
 
     # Pre-create the file at the path the downloader expects.
     expected = tmp_path / url_to_filename(url)
-    expected.write_bytes(b"\x00" * 128)  # non-empty fake audio data
+    expected.write_bytes(b"ID3" + b"\x00" * 128)  # valid ID3-prefixed segment
 
     mock_progress = MagicMock()
     mock_session = AsyncMock()
@@ -45,7 +45,7 @@ async def test_download_writes_file(tmp_path):
     url = "https://cdn.example.com/seg002.aac"
     seg = SegmentInfo(url=url, index=1, duration=9.0)
 
-    fake_data = b"fake aac audio data"
+    fake_data = b"ID3fake aac audio data"
     mock_resp = AsyncMock()
     mock_resp.__aenter__ = AsyncMock(return_value=mock_resp)
     mock_resp.__aexit__ = AsyncMock(return_value=False)
@@ -84,7 +84,7 @@ async def test_download_segments_integration(tmp_path):
 
     # Pre-populate both files so the downloader skips HTTP entirely.
     for seg in segments:
-        (tmp_path / url_to_filename(seg.url)).write_bytes(b"data")
+        (tmp_path / url_to_filename(seg.url)).write_bytes(b"ID3data")
 
     result = await download_segments(segments, tmp_path, max_concurrent=2)
 

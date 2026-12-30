@@ -1,3 +1,3 @@
-"""X (Twitter) Spaces Downloader — Professional CLI tool for downloading X Spaces audio."""
+"""X (Twitter) Spaces Downloader — download, transcribe, and summarise Space audio."""
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"
